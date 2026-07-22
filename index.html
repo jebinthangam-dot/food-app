@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NutriTrack Pro - Executive Food & Expense Intelligence</title>
+  <meta name="description" content="Branded meal expense tracker with automated start-to-end date range generation, multi-person tracking, and exports to Excel, Word, and PDF.">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header / Navbar -->
+    <header class="navbar print-hide">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="app-title">NutriTrack Pro</h1>
+          <span class="sub-title" id="app-subtitle">Executive Food & Expense Intelligence</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <!-- Database Status Indicator -->
+        <div class="db-status-wrap">
+          <span id="db-status-dot" class="status-dot disconnected" title="Local Storage Active"></span>
+          <span id="db-status-text" class="db-status-label">Local Mode</span>
+        </div>
+
+        <!-- Google Sheet Cloud Database Button -->
+        <button id="btn-open-gsheet-modal" class="icon-btn gsheet-btn" title="Cloud Database Integration">
+          <span class="btn-icon">☁️</span>
+          <span id="gsheet-btn-label">Cloud Database</span>
+        </button>
+
+        <!-- Language Switcher -->
+        <button id="lang-toggle-btn" class="icon-btn" title="Change Language">
+          <span class="btn-icon">🌐</span>
+          <span id="lang-label">ENG / தமிழ்</span>
+        </button>
+
+        <!-- Theme Switcher -->
+        <button id="theme-toggle-btn" class="icon-btn" title="Toggle Theme">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Global Person Selector Bar -->
+    <div class="person-selector-bar glass-card print-hide">
+      <div class="ps-label">
+        <span>👤 Filter by Person (நபர் வடிகட்டி):</span>
+      </div>
+      <div class="ps-controls">
+        <select id="global-person-filter" class="form-select">
+          <option value="ALL">All People (அனைத்து நபர்களும்)</option>
+        </select>
+        <span class="ps-badge" id="person-count-badge">0 Persons Active</span>
+      </div>
+    </div>
+
+    <!-- Main Content Grid -->
+    <main class="main-layout">
+      <!-- Top Overview Stats Cards -->
+      <section class="stats-grid print-hide">
+        <!-- Today's Total Card -->
+        <div class="stat-card glass-card card-primary">
+          <div class="stat-header">
+            <span class="stat-icon">🌅</span>
+            <span class="stat-title" id="lbl-today-total">Today's Expense</span>
+          </div>
+          <div class="stat-value" id="val-today-total">₹0</div>
+          <div class="stat-subtext" id="val-today-date">Today's Date: -</div>
+        </div>
+
+        <!-- Month Total Card -->
+        <div class="stat-card glass-card card-success">
+          <div class="stat-header">
+            <span class="stat-icon">📅</span>
+            <span class="stat-title" id="lbl-month-total">This Month Total</span>
+          </div>
+          <div class="stat-value" id="val-month-total">₹0</div>
+          <div class="stat-subtext" id="val-month-name">Month: -</div>
+        </div>
+
+        <!-- Daily Average Card -->
+        <div class="stat-card glass-card card-info">
+          <div class="stat-header">
+            <span class="stat-icon">📊</span>
+            <span class="stat-title" id="lbl-daily-avg">Daily Average</span>
+          </div>
+          <div class="stat-value" id="val-daily-avg">₹0 / day</div>
+          <div class="stat-subtext" id="val-logged-days">Logged Days: 0</div>
+        </div>
+
+        <!-- Monthly Budget Progress Card -->
+        <div class="stat-card glass-card card-warning">
+          <div class="stat-header">
+            <span class="stat-icon">🎯</span>
+            <span class="stat-title" id="lbl-budget-status">Monthly Budget Status</span>
+            <button id="btn-set-budget" class="mini-btn" title="Set Budget">⚙️</button>
+          </div>
+          <div class="stat-value" id="val-budget-remaining">₹0 remaining</div>
+          <div class="progress-bar-container">
+            <div id="budget-progress-bar" class="progress-bar" style="width: 0%;"></div>
+          </div>
+          <div class="stat-subtext" id="val-budget-total">Budget: ₹10,000</div>
+        </div>
+      </section>
+
+      <!-- Main Columns: Left (Form / Range Generator) & Right (Analytics & History) -->
+      <div class="content-columns">
+        <!-- Left Side: Forms & Mode Switcher -->
+        <aside class="left-column print-hide">
+          <!-- Entry Mode Tabs Card -->
+          <div class="glass-card form-card">
+            <div class="tab-buttons-header">
+              <button id="tab-btn-single" class="tab-btn active">
+                <span>📝 Single Day Entry</span>
+              </button>
+              <button id="tab-btn-range" class="tab-btn">
+                <span>📅 Auto Date Range</span>
+              </button>
+            </div>
+
+            <!-- Single Day Entry Form -->
+            <form id="expense-form" class="tab-content active">
+              <div class="card-title-bar margin-bottom-sm">
+                <h2 id="form-heading">Single Day Entry</h2>
+                <span class="badge-live">Live ⚡</span>
+              </div>
+
+              <!-- Person Name Field -->
+              <div class="form-group">
+                <label for="person-name-input" id="lbl-person-name">👤 Person Name (நபர் பெயர்):</label>
+                <input type="text" id="person-name-input" class="form-input" placeholder="e.g. Ramesh, Suresh, Priya" list="persons-datalist" required>
+                <datalist id="persons-datalist"></datalist>
+              </div>
+
+              <!-- Date Field -->
+              <div class="form-group">
+                <label for="entry-date" id="lbl-date">Date:</label>
+                <input type="date" id="entry-date" class="form-input" required>
+              </div>
+
+              <!-- Meal Breakdown Inputs Grid -->
+              <div class="meal-inputs-grid">
+                <!-- Breakfast -->
+                <div class="meal-box meal-breakfast">
+                  <div class="meal-label">
+                    <span class="meal-emoji">🍳</span>
+                    <label for="amt-breakfast" id="lbl-breakfast">Breakfast</label>
+                  </div>
+                  <div class="currency-input-wrap">
+                    <span class="currency-symbol">₹</span>
+                    <input type="number" id="amt-breakfast" min="0" placeholder="0" class="meal-amt-input">
+                  </div>
+                </div>
+
+                <!-- Lunch -->
+                <div class="meal-box meal-lunch">
+                  <div class="meal-label">
+                    <span class="meal-emoji">🍲</span>
+                    <label for="amt-lunch" id="lbl-lunch">Lunch</label>
+                  </div>
+                  <div class="currency-input-wrap">
+                    <span class="currency-symbol">₹</span>
+                    <input type="number" id="amt-lunch" min="0" placeholder="0" class="meal-amt-input">
+                  </div>
+                </div>
+
+                <!-- Dinner -->
+                <div class="meal-box meal-dinner">
+                  <div class="meal-label">
+                    <span class="meal-emoji">🌙</span>
+                    <label for="amt-dinner" id="lbl-dinner">Dinner</label>
+                  </div>
+                  <div class="currency-input-wrap">
+                    <span class="currency-symbol">₹</span>
+                    <input type="number" id="amt-dinner" min="0" placeholder="0" class="meal-amt-input">
+                  </div>
+                </div>
+
+                <!-- Snacks -->
+                <div class="meal-box meal-snacks">
+                  <div class="meal-label">
+                    <span class="meal-emoji">☕</span>
+                    <label for="amt-snacks" id="lbl-snacks">Snacks / Coffee</label>
+                  </div>
+                  <div class="currency-input-wrap">
+                    <span class="currency-symbol">₹</span>
+                    <input type="number" id="amt-snacks" min="0" placeholder="0" class="meal-amt-input">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Calculated Quick Daily Total -->
+              <div class="quick-total-banner">
+                <span id="lbl-calculated-total">Daily Total:</span>
+                <span id="calculated-daily-total" class="calc-amount">₹0</span>
+              </div>
+
+              <!-- Optional Notes -->
+              <div class="form-group">
+                <label for="entry-notes" id="lbl-notes">Optional Notes:</label>
+                <input type="text" id="entry-notes" class="form-input" placeholder="e.g. Dosa, Rice meals, Coffee...">
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="form-actions">
+                <button type="submit" id="btn-save" class="btn btn-primary">
+                  <span class="btn-icon">💾</span>
+                  <span id="btn-save-text">Save Log</span>
+                </button>
+                <button type="button" id="btn-clear-form" class="btn btn-secondary">
+                  <span id="btn-clear-text">Clear</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Auto Date Range Generator Form (NEW) -->
+            <form id="range-generator-form" class="tab-content">
+              <div class="card-title-bar margin-bottom-sm">
+                <h2>📅 Auto Date Range Generator</h2>
+                <span class="badge-live badge-accent">Automated 🚀</span>
+              </div>
+              <p class="tab-desc">Select a Start Date & End Date. All dates in the range will be generated automatically!</p>
+
+              <!-- Person Name Field -->
+              <div class="form-group">
+                <label for="range-person-name">👤 Person Name (நபர் பெயர்):</label>
+                <input type="text" id="range-person-name" class="form-input" placeholder="e.g. Ramesh, Suresh, Priya" list="persons-datalist" required>
+              </div>
+
+              <!-- Start Date & End Date Range Input -->
+              <div class="date-range-grid">
+                <div class="form-group">
+                  <label for="range-start-date">▶️ Start Date (தொடக்க தேதி):</label>
+                  <input type="date" id="range-start-date" class="form-input" required>
+                </div>
+                <div class="form-group">
+                  <label for="range-end-date">⏹️ End Date (முடிவு தேதி):</label>
+                  <input type="date" id="range-end-date" class="form-input" required>
+                </div>
+              </div>
+
+              <!-- Optional Default Daily Meal Amounts -->
+              <label class="section-sublabel">Default Daily Meal Costs (Optional):</label>
+              <div class="meal-inputs-grid">
+                <div class="meal-box meal-breakfast">
+                  <div class="meal-label"><span class="meal-emoji">🍳</span>Breakfast</div>
+                  <div class="currency-input-wrap"><span class="currency-symbol">₹</span><input type="number" id="range-amt-breakfast" min="0" placeholder="0" class="meal-amt-input"></div>
+                </div>
+                <div class="meal-box meal-lunch">
+                  <div class="meal-label"><span class="meal-emoji">🍲</span>Lunch</div>
+                  <div class="currency-input-wrap"><span class="currency-symbol">₹</span><input type="number" id="range-amt-lunch" min="0" placeholder="0" class="meal-amt-input"></div>
+                </div>
+                <div class="meal-box meal-dinner">
+                  <div class="meal-label"><span class="meal-emoji">🌙</span>Dinner</div>
+                  <div class="currency-input-wrap"><span class="currency-symbol">₹</span><input type="number" id="range-amt-dinner" min="0" placeholder="0" class="meal-amt-input"></div>
+                </div>
+                <div class="meal-box meal-snacks">
+                  <div class="meal-label"><span class="meal-emoji">☕</span>Snacks</div>
+                  <div class="currency-input-wrap"><span class="currency-symbol">₹</span><input type="number" id="range-amt-snacks" min="0" placeholder="0" class="meal-amt-input"></div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="range-notes">Batch Notes (Optional):</label>
+                <input type="text" id="range-notes" class="form-input" placeholder="e.g. Monthly Mess Allowance">
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block">
+                <span>⚡ Auto-Generate All Dates in Range</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Per-Person Summary Breakdown Card -->
+          <div class="glass-card person-summary-card">
+            <h3 id="person-summary-heading">👥 Per-Person Summary (நபர் வாரியாக)</h3>
+            <div id="person-summary-list" class="person-summary-list"></div>
+          </div>
+
+          <!-- Multi-Format Export Toolbar Card (NEW) -->
+          <div class="glass-card tools-card">
+            <h3 id="tools-heading">📥 Download & Export Reports</h3>
+            <div class="export-buttons-grid">
+              <!-- Excel Button -->
+              <button id="btn-export-excel" class="btn btn-excel">
+                <span class="btn-icon">📊</span>
+                <span>Excel Sheet (.csv)</span>
+              </button>
+
+              <!-- PDF Report Button -->
+              <button id="btn-export-pdf" class="btn btn-pdf">
+                <span class="btn-icon">📄</span>
+                <span>PDF Report / Print</span>
+              </button>
+
+              <!-- Word Document Button -->
+              <button id="btn-export-word" class="btn btn-word">
+                <span class="btn-icon">📝</span>
+                <span>Word Doc (.doc)</span>
+              </button>
+            </div>
+            
+            <div class="sub-tools margin-top-sm">
+              <button id="btn-load-demo" class="btn btn-outline">
+                <span>✨ Load Demo Data</span>
+              </button>
+              <button id="btn-clear-all" class="btn btn-danger-outline">
+                <span>🗑️ Clear All Data</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Side: Analytics & Logs History -->
+        <section class="right-column">
+          <!-- Printable Brand Header (Visible ONLY when printing / PDF export) -->
+          <div class="print-header print-only">
+            <div class="print-title">NutriTrack Pro - Executive Food Expense Statement</div>
+            <div class="print-meta" id="print-meta-text">Report Date: - | Generated for: All Members</div>
+          </div>
+
+          <!-- Visual Analytics Section -->
+          <div class="glass-card analytics-card print-hide">
+            <div class="card-title-bar">
+              <h2 id="chart-heading">📈 Monthly Analytics</h2>
+            </div>
+            
+            <div class="charts-wrapper">
+              <div class="chart-box">
+                <h4 id="lbl-chart-pie">Meal Breakdown Ratio</h4>
+                <div class="chart-container">
+                  <canvas id="mealPieChart"></canvas>
+                </div>
+              </div>
+              <div class="chart-box">
+                <h4 id="lbl-chart-bar">Daily Expense Trend</h4>
+                <div class="chart-container">
+                  <canvas id="dailyBarChart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Person Spending Comparison Chart -->
+            <div class="chart-box full-width-chart margin-top-chart">
+              <h4 id="lbl-chart-person">Per-Person Spending Comparison (நபர் ஒப்பீடு)</h4>
+              <div class="chart-container chart-container-large">
+                <canvas id="personBarChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Monthly Logs History Table Card -->
+          <div class="glass-card history-card">
+            <div class="card-title-bar history-title-bar print-hide">
+              <h2 id="history-heading">📋 Expense History Logs</h2>
+              
+              <div class="history-controls">
+                <!-- Month Filter Dropdown -->
+                <div class="filter-box">
+                  <label for="month-filter" id="lbl-month-filter">Month:</label>
+                  <select id="month-filter" class="form-select">
+                    <!-- Dynamic Month Options -->
+                  </select>
+                </div>
+
+                <!-- Search Input -->
+                <input type="text" id="search-input" class="form-input search-input" placeholder="Search name or notes...">
+              </div>
+            </div>
+
+            <!-- Log Table -->
+            <div class="table-responsive">
+              <table class="logs-table">
+                <thead>
+                  <tr>
+                    <th id="th-person">Person (நபர்)</th>
+                    <th id="th-date">Date</th>
+                    <th id="th-breakfast">Breakfast (₹)</th>
+                    <th id="th-lunch">Lunch (₹)</th>
+                    <th id="th-dinner">Dinner (₹)</th>
+                    <th id="th-snacks">Snacks (₹)</th>
+                    <th id="th-total">Total (₹)</th>
+                    <th id="th-notes">Notes</th>
+                    <th id="th-action" class="print-hide">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-table-body">
+                  <!-- Dynamic Rows populated by app.js -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Empty State Message -->
+            <div id="empty-state" class="empty-state hidden print-hide">
+              <div class="empty-icon">🍽️</div>
+              <p id="empty-msg">No logs found for this month. Add a new expense log above!</p>
+            </div>
+
+            <!-- Printable Summary Footer (Print Only) -->
+            <div class="print-footer print-only">
+              <div class="print-summary-box">
+                <span id="print-total-text">Total Expense: ₹0</span> | 
+                <span id="print-count-text">Total Records: 0</span>
+              </div>
+              <div class="print-sig">Authorized Signature: _______________________</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer print-hide">
+      <p id="footer-text">NutriTrack Pro &copy; 2026 | Executive Food & Expense Intelligence</p>
+    </footer>
+  </div>
+
+  <!-- Google Sheet Cloud Database Sync Modal -->
+  <div id="gsheet-modal" class="modal hidden print-hide">
+    <div class="modal-content glass-card modal-wide">
+      <h3>☁️ Google Sheets Cloud Database Sync</h3>
+      <p class="modal-subtext">Enable real-time cloud database sync for all 5 members to use this application concurrently.</p>
+
+      <div class="form-group margin-v">
+        <label for="gsheet-url-input">Google Apps Script Web App API URL:</label>
+        <input type="url" id="gsheet-url-input" class="form-input" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+
+      <div class="gsheet-guide-box">
+        <strong>💡 Real-time Shared Database Setup:</strong>
+        <p>A step-by-step setup guide with copy-pasteable script code has been created for you at: <a href="database_setup_guide.md" target="_blank" style="color:var(--primary); font-weight:700;">database_setup_guide.md</a></p>
+        <ol>
+          <li>Open Extensions -> Apps Script in Google Sheets.</li>
+          <li>Paste the code from the guide and deploy as a <b>Web App</b>.</li>
+          <li>Set access to <b>"Anyone"</b> and paste the Web App URL above.</li>
+        </ol>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-fetch-gsheet" class="btn btn-primary">
+          <span>⚡ Connect & Sync Database</span>
+        </button>
+        <button id="btn-save-gsheet-url" class="btn btn-excel">
+          <span>💾 Save Connection</span>
+        </button>
+        <button id="btn-close-gsheet" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Budget Modal -->
+  <div id="budget-modal" class="modal hidden print-hide">
+    <div class="modal-content glass-card">
+      <h3 id="modal-budget-title">🎯 Set Monthly Budget</h3>
+      <p id="modal-budget-desc">Update your target monthly food budget (₹):</p>
+      <div class="form-group margin-v">
+        <input type="number" id="input-budget-val" class="form-input" min="500" step="500" value="10000">
+      </div>
+      <div class="modal-actions">
+        <button id="btn-save-budget" class="btn btn-primary">Save Budget</button>
+        <button id="btn-close-budget" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container print-hide"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
